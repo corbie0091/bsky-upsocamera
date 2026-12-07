@@ -7,7 +7,7 @@
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
     <meta name="theme-color" content="#ffffff" />
-    <title>비스카이 전환 사진 촬영</title>
+    <title>비스카이 업소보고 사진 촬영</title>
     <style>
       @font-face {
         font-family: Paperlogy;
@@ -58,7 +58,7 @@
       }
       header {
         display: grid;
-        grid-template-columns: minmax(0, 0.618fr) minmax(0, 1fr);
+        grid-template-columns: 1fr;
         align-items: center;
         gap: 10px;
         padding: 14px 16px;
@@ -80,7 +80,7 @@
         font-size: 11px;
         line-height: 1.35;
         word-break: keep-all;
-        color: #237d3a;
+        color: #1e4faf;
         font-weight: 700;
       }
       main {
@@ -95,7 +95,7 @@
         line-height: 1.45;
         margin: 0 0 11px;
         letter-spacing: -0.25px;
-        color: #1b7130;
+        color: #1e4faf;
       }
       .view {
         position: relative;
@@ -181,13 +181,14 @@
       .capture {
         grid-column: 1/-1;
         color: #fff;
-        background: #237e3a;
+        background: #2563eb;
       }
       .save {
         color: white;
         background: #1e4faf;
       }
       .share {
+        grid-column: 1 / -1;
         color: white;
         background: var(--blue);
       }
@@ -264,12 +265,12 @@
         background: #fff;
       }
       .quality input:checked + span {
-        background: #ebf6ed;
-        color: #1b7130;
-        border: 2px solid #27a745;
+        background: #eef4ff;
+        color: #1e4faf;
+        border: 2px solid #2563eb;
       }
       .quality input:focus-visible + span {
-        outline: 3px solid #82c88e;
+        outline: 3px solid #93b4ff;
         outline-offset: 2px;
       }
       .quality:disabled {
@@ -310,9 +311,9 @@
         font-size: 13px;
       }
       .zoom-controls button[aria-pressed="true"] {
-        border-color: #27a745;
-        background: #ebf6ed;
-        color: #1b7130;
+        border-color: #2563eb;
+        background: #eef4ff;
+        color: #1e4faf;
       }
       .zoom-controls button:disabled {
         opacity: 0.38;
@@ -336,53 +337,6 @@
       }
       .camera-canvas {
         touch-action: none;
-      }
-      .mode-nav {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 6px;
-        margin: 0;
-        min-width: 0;
-      }
-      .mode-nav a {
-        min-height: 42px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        border: 1px solid #d9e2ec;
-        border-radius: 10px;
-        color: #63758a;
-        background: #fff;
-        text-decoration: none;
-        font-size: 13px;
-        font-weight: 700;
-        white-space: nowrap;
-      }
-      .mode-nav a[aria-current="page"] {
-        color: #1b7130;
-        background: #ebf6ed;
-        border: 2px solid #27a745;
-      }
-      .app[data-mode="additional"] .mode-nav a[aria-current="page"] {
-        color: #812091;
-        background: #f5eaf7;
-        border-color: #9c27b0;
-      }
-      .app[data-mode="additional"] .subtitle,
-      .app[data-mode="additional"] .heading {
-        color: #812091;
-      }
-      .app[data-mode="additional"] .capture {
-        background: #812091;
-      }
-      .app[data-mode="additional"] .quality input:checked + span,
-      .app[data-mode="additional"] .zoom-controls button[aria-pressed="true"] {
-        background: #f5eaf7;
-        color: #812091;
-        border-color: #9c27b0;
-      }
-      .app[data-mode="additional"] .quality input:focus-visible + span {
-        outline-color: #d9a3e2;
       }
       @media (max-height: 700px) {
         header {
@@ -487,18 +441,12 @@
     </style>
   </head>
   <body>
-    <div class="app" id="app" data-mode="conversion">
+    <div class="app" id="app">
       <header>
         <div class="header-brand">
           <div class="brand">비스카이</div>
-          <div class="subtitle" id="subtitle">전환 사진 촬영 및 저장</div>
+          <div class="subtitle" id="subtitle">업소보고 사진 촬영 및 공유</div>
         </div>
-        <nav class="mode-nav" aria-label="촬영 유형 선택">
-          <a id="conversionLink" href="#/conversion" aria-current="page"
-            >전환</a
-          >
-          <a id="additionalLink" href="#/additional-order">추가주문</a>
-        </nav>
       </header>
       <main>
         <fieldset class="quality" id="qualityField">
@@ -526,7 +474,7 @@
             >
           </div>
         </fieldset>
-        <p class="heading" id="heading">전환 사진을 촬영해 주세요</p>
+        <p class="heading" id="heading">업소보고 사진을 촬영해 주세요</p>
         <div class="view">
           <video
             id="video"
@@ -590,11 +538,10 @@
         />
         <div class="actions">
           <button type="button" class="capture" id="capture" disabled>
-            전환 사진 촬영하기
+            업소보고 사진 촬영하기
           </button>
-          <button type="button" class="save" id="save" hidden>저장하기</button>
           <button type="button" class="share" id="share" hidden>
-            공유하기
+            업소 보고방에 공유하기
           </button>
           <button type="button" class="retake" id="retake" hidden>
             다시 촬영
@@ -614,8 +561,7 @@
           주소 확인을 위해 위치 정보가 카카오맵으로 전송됩니다. 위치를 확인할 수
           없으면 주소 확인 불가로 표시됩니다. 정확도가 낮으면 잘못된 주소 대신
           위치 정확도 낮음으로 표시됩니다. GPS 오차에 따라 실제 주소와 다를 수
-          있습니다.<br />아이폰에서는 저장하기를 누른 후 공유창에서 이미지
-          저장을 선택해 주세요. 다른 기기에서는 사진이 다운로드될 수 있습니다.
+          있습니다.<br />
           사진은 기기에서 처리됩니다.
         </p>
       </main>
@@ -630,15 +576,11 @@
     >
       용량을 변경하려면 다시 촬영하기를 누르고 진행해 주세요.
     </div>
-    <dialog id="saveDialog" aria-labelledby="dialogTitle">
-      <h2 id="dialogTitle">사진 저장 요청</h2>
-      <p id="dialogMessage">
-        다운로드를 시작했습니다. 갤러리 또는 내 파일의 다운로드 폴더에서 사진을
-        확인해 주세요.
-      </p>
+    <dialog id="shareDialog" aria-labelledby="dialogTitle">
+      <h2 id="dialogTitle">공유할 수 없습니다</h2>
+      <p id="dialogMessage"></p>
       <div class="dialog-actions">
-        <button type="button" class="save" id="confirmPhoto">확인하기</button
-        ><button type="button" class="retake" id="closeDialog">닫기</button>
+        <button type="button" class="share" id="closeDialog">닫기</button>
       </div>
     </dialog>
     <script>
@@ -655,7 +597,6 @@
         overlay = $("overlay"),
         overlayText = $("overlayText");
       const capture = $("capture"),
-        save = $("save"),
         share = $("share"),
         retake = $("retake"),
         retry = $("retry"),
@@ -679,99 +620,12 @@
         photoUrl = null,
         starting = false,
         capturedAt = null;
-      let currentMode =
-        location.hash === "#/additional-order" ? "additional" : "conversion";
-      let processingPhoto = false,
-        originalCapture = null;
-      const modeName = () =>
-        currentMode === "additional" ? "추가주문" : "전환";
+      let processingPhoto = false;
       const photoHeading = (review = false) =>
-        modeName() +
+        "업소보고" +
         (storeName ? " · " + storeName : "") +
         (review ? " 사진을 확인해 주세요" : " 사진을 촬영해 주세요");
-      function applyModeUI() {
-        $("app").dataset.mode = currentMode;
-        $("subtitle").textContent = modeName() + " 사진 촬영 및 저장";
-        document.title = "비스카이 " + modeName() + " 사진 촬영";
-        $("conversionLink").setAttribute(
-          "aria-current",
-          currentMode === "conversion" ? "page" : "false",
-        );
-        $("additionalLink").setAttribute(
-          "aria-current",
-          currentMode === "additional" ? "page" : "false",
-        );
-        capture.textContent = modeName() + " 사진 촬영하기";
-        $("heading").textContent = photoHeading(!!photo);
-      }
-      function showModeNotice(message) {
-        qualityToast.textContent = message;
-        clearTimeout(toastTimer);
-        qualityToast.hidden = false;
-        toastTimer = setTimeout(() => {
-          qualityToast.hidden = true;
-        }, 2800);
-      }
-      async function applyRoute() {
-        const next =
-          location.hash === "#/additional-order" ? "additional" : "conversion";
-        if (next === currentMode) return;
-        if (processingPhoto) {
-          history.replaceState(
-            null,
-            "",
-            currentMode === "additional"
-              ? "#/additional-order"
-              : "#/conversion",
-          );
-          showModeNotice("사진 처리가 끝난 후 촬영 유형을 변경해 주세요.");
-          return;
-        }
-        const previous = currentMode;
-        currentMode = next;
-        applyModeUI();
-        if (!photo || !originalCapture) return;
-        processingPhoto = true;
-        save.disabled = true;
-        share.disabled = true;
-        retake.disabled = true;
-        statusEl.textContent = modeName() + " 사진으로 변경하고 있습니다...";
-        try {
-          const result = await compress(
-            originalCapture.source,
-            originalCapture.width,
-            originalCapture.height,
-          );
-          const replacement = new File([result.blob], "bsky-photo.jpg", {
-            type: "image/jpeg",
-          });
-          const oldUrl = photoUrl,
-            newUrl = URL.createObjectURL(replacement);
-          photo = replacement;
-          photoUrl = newUrl;
-          preview.src = newUrl;
-          if (oldUrl) URL.revokeObjectURL(oldUrl);
-          const resultInfo = formatPhotoResult(result);
-          statusEl.textContent = modeName() + " 사진 · " + resultInfo;
-        } catch (error) {
-          console.error(error);
-          currentMode = previous;
-          applyModeUI();
-          history.replaceState(
-            null,
-            "",
-            previous === "additional" ? "#/additional-order" : "#/conversion",
-          );
-          statusEl.textContent =
-            "촬영 유형을 변경하지 못했습니다. 다시 시도해 주세요.";
-        } finally {
-          processingPhoto = false;
-          save.disabled = false;
-          share.disabled = false;
-          retake.disabled = false;
-        }
-      }
-      window.addEventListener("hashchange", applyRoute);
+      $("heading").textContent = photoHeading(false);
 
       const qualityField = $("qualityField");
       const qualityToast = $("qualityToast");
@@ -1018,7 +872,6 @@
         { passive: true },
       );
       updateZoom();
-      applyModeUI();
       let previewFrame = null,
         previewTimer = null,
         previewGeneration = 0;
@@ -1215,7 +1068,6 @@
           photo = new File([result.blob], "bsky-photo.jpg", {
             type: "image/jpeg",
           });
-          originalCapture = { source, width, height };
           qualityField.disabled = false;
           if (photoUrl) URL.revokeObjectURL(photoUrl);
           photoUrl = URL.createObjectURL(photo);
@@ -1225,7 +1077,6 @@
           overlay.hidden = true;
           capture.hidden = true;
           zoomPanel.hidden = true;
-          save.hidden = false;
           share.hidden = false;
           retake.hidden = false;
           $("heading").textContent = photoHeading(true);
@@ -1254,7 +1105,7 @@
         kakaoMapsPromise = new Promise((resolve, reject) => {
           const script = document.createElement("script");
           script.src =
-            "https://dapi.kakao.com/v2/maps/sdk.js?appkey=ad12e3ada32a21b0674b429cd22920b2&autoload=false&libraries=services";
+            "https://dapi.kakao.com/v2/maps/sdk.js?appkey=88297749bb125810a12d35f411647388&autoload=false&libraries=services";
           script.onload = () => {
             try {
               if (!window.kakao || !window.kakao.maps)
@@ -1637,69 +1488,21 @@
       function showMessage(title, message) {
         $("dialogTitle").textContent = title;
         $("dialogMessage").textContent = message;
-        const dialog = $("saveDialog");
+        const dialog = $("shareDialog");
         if (typeof dialog.showModal === "function") dialog.showModal();
         else {
           dialog.setAttribute("open", "");
         }
       }
       function closeMessage() {
-        const dialog = $("saveDialog");
+        const dialog = $("shareDialog");
         if (typeof dialog.close === "function" && dialog.open) dialog.close();
         else dialog.removeAttribute("open");
       }
-      save.addEventListener("click", async () => {
-        if (!photo) return;
-        const isAppleMobile =
-          /iPad|iPhone|iPod/.test(navigator.userAgent) ||
-          (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-        if (isAppleMobile) {
-          try {
-            if (
-              typeof navigator.share !== "function" ||
-              (typeof navigator.canShare === "function" &&
-                !navigator.canShare({ files: [photo] }))
-            ) {
-              showMessage(
-                "사진 앱에 저장",
-                "공유 기능을 사용할 수 없습니다. 사진 미리보기를 길게 눌러 이미지 저장을 선택해 주세요.",
-              );
-              return;
-            }
-            await navigator.share({ files: [photo] });
-          } catch (error) {
-            if (error.name !== "AbortError")
-              showMessage(
-                "사진 앱에 저장",
-                "공유창을 열 수 없습니다. 사진 미리보기를 길게 눌러 이미지 저장을 선택해 주세요.",
-              );
-          }
-          return;
-        }
-        const url = URL.createObjectURL(photo),
-          link = document.createElement("a");
-        const d = capturedAt || new Date(),
-          z = (n) => String(n).padStart(2, "0");
-        link.href = url;
-        link.download = `bsky-${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.jpg`;
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 60000);
-      });
-      $("confirmPhoto").addEventListener("click", () => {
+      $("closeDialog").addEventListener("click", closeMessage);
+      $("shareDialog").addEventListener("cancel", (event) => {
+        event.preventDefault();
         closeMessage();
-        statusEl.textContent =
-          "갤러리 또는 내 파일의 다운로드 폴더에서 확인해 주세요.";
-      });
-      $("closeDialog").addEventListener("click", () => {
-        closeMessage();
-        reset("");
-      });
-      $("saveDialog").addEventListener("cancel", (e) => {
-        e.preventDefault();
-        closeMessage();
-        reset("");
       });
       share.addEventListener("click", async () => {
         if (!photo) return;
@@ -1711,7 +1514,7 @@
           ) {
             showMessage(
               "공유할 수 없습니다",
-              "이 브라우저에서 사진 공유를 지원하지 않습니다. 저장 후 갤러리 또는 내 파일에서 공유해 주세요.",
+              "이 브라우저에서 사진 공유를 지원하지 않습니다. Safari 또는 Chrome에서 다시 열어 주세요.",
             );
             return;
           }
@@ -1724,7 +1527,7 @@
           else
             showMessage(
               "공유할 수 없습니다",
-              "공유 창을 열지 못했습니다. 사진을 저장한 후 갤러리 또는 내 파일에서 공유해 주세요.",
+              "공유 창을 열지 못했습니다. Safari 또는 Chrome에서 다시 시도해 주세요.",
             );
         }
       });
@@ -1733,7 +1536,6 @@
         if (photoUrl) URL.revokeObjectURL(photoUrl);
         photoUrl = null;
         photo = null;
-        originalCapture = null;
         preview.removeAttribute("src");
         $("locationCheck").hidden = true;
         $("locationCheck").open = false;
@@ -1742,7 +1544,6 @@
         cameraCanvas.hidden = false;
         capture.hidden = false;
         zoomPanel.hidden = false;
-        save.hidden = true;
         share.hidden = true;
         retake.hidden = true;
         input.value = "";
@@ -1875,17 +1676,17 @@
           timeFont = Math.max(20, Math.round(width * 0.12));
         const detailFont = Math.max(12, Math.round(width * 0.034));
         ctx.save();
-        // 전환 표시와 로고는 사진의 양쪽 위에서 같은 여백을 유지합니다.
+        // 업소보고 표시와 로고는 사진의 양쪽 위에서 같은 여백을 유지합니다.
         const badgeFont = Math.max(12, Math.round(width * 0.038));
         ctx.save();
         ctx.font = `700 ${badgeFont}px Paperlogy, sans-serif`;
-        const badgeText = modeName();
+        const badgeText = "업소보고";
         const badgeHeight = width * 0.071,
           badgeWidth = ctx.measureText(badgeText).width + width * 0.035;
         const radius = Math.min(width * 0.012, badgeHeight / 2),
           bx = edge,
           by = height * 0.028;
-        ctx.fillStyle = currentMode === "additional" ? "#9C27B0" : "#58A65B";
+        ctx.fillStyle = "#2563EB";
         ctx.beginPath();
         ctx.moveTo(bx + radius, by);
         ctx.arcTo(
