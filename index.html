@@ -542,6 +542,13 @@
       .showcase-actions button { min-height: 44px; font-size: 13px; }
       .showcase-batch-share { background: #9de1f5; color: #101a20; }
       .showcase-clear { background: #e8eff4; color: #243f50; }
+      /* 촬영 유형을 배경색으로도 구분합니다. */
+      .app[data-mode="store"] { --mode-background: #eaf1ff; }
+      .app[data-mode="conversion"] { --mode-background: #eaf7ed; }
+      .app[data-mode="additional"] { --mode-background: #f7edfa; }
+      .app[data-mode="showcase"] { --mode-background: #e4f8fc; }
+      .app { background: var(--mode-background, #fff); }
+      .app header { background: var(--mode-background, #fff); }
     </style>
   </head>
   <body>
