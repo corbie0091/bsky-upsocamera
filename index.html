@@ -794,6 +794,39 @@
       modeSlider.addEventListener("touchcancel", () => { swipeStart = null; }, { passive: true });
       let showcasePhotos = [], showcaseDb = null, showcaseLoaded = false, showcaseBusy = false;
       let showcaseObjectUrls = [];
+      let showcaseStorageMode = "indexeddb";
+      const showcaseLocalKey = "bsky-showcase-photos-v1";
+      function photoToDataUrl(blob) {
+        return new Promise((resolve,reject) => {
+          const reader = new FileReader();
+          reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("사진을 읽을 수 없습니다."));
+          reader.onerror = () => reject(reader.error || new Error("사진을 읽을 수 없습니다."));
+          reader.readAsDataURL(blob);
+        });
+      }
+      function showcaseFile(item,index) {
+        if (item.dataUrl) {
+          const content = item.dataUrl.split(",")[1];
+          const raw = atob(content), bytes = new Uint8Array(raw.length);
+          for (let i=0; i<raw.length; i++) bytes[i] = raw.charCodeAt(i);
+          return new File([bytes], `showcase-${index + 1}.jpg`, {type:"image/jpeg"});
+        }
+        return new File([item.blob], `showcase-${index + 1}.jpg`, {type:"image/jpeg"});
+      }
+      function readShowcaseLocal() {
+        const data = localStorage.getItem(showcaseLocalKey);
+        if (!data) return [];
+        const result = JSON.parse(data);
+        if (!Array.isArray(result)) throw new Error("저장된 사진을 읽을 수 없습니다.");
+        return result;
+      }
+      async function useLocalShowcaseStorage(items) {
+        const values = await Promise.all(items.map(async item => item.dataUrl ? item : ({ id:item.id, createdAt:item.createdAt, dataUrl:await photoToDataUrl(item.blob) })));
+        localStorage.setItem(showcaseLocalKey, JSON.stringify(values));
+        showcaseStorageMode = "localstorage";
+        showcasePhotos = values;
+        showcaseLoaded = true;
+      }
       function openShowcaseDb() {
         return new Promise((resolve, reject) => {
           if (!window.indexedDB) { reject(new Error("기기 저장소를 사용할 수 없습니다.")); return; }
@@ -805,13 +838,30 @@
         });
       }
       function showcaseTransaction(mode, operation) {
+        if (showcaseStorageMode === "localstorage") {
+          return Promise.resolve().then(() => {
+            const items = readShowcaseLocal();
+            const store = {
+              getAll: () => ({ result: items }),
+              add: item => { items.push(item); },
+              delete: id => { const index = items.findIndex(item => item.id === id); if (index >= 0) items.splice(index, 1); },
+              clear: () => { items.length = 0; },
+            };
+            const result = operation(store);
+            if (mode === "readwrite") localStorage.setItem(showcaseLocalKey, JSON.stringify(items));
+            return result && result.result;
+          });
+        }
         return new Promise((resolve, reject) => {
-          const tx = showcaseDb.transaction("photos", mode), store = tx.objectStore("photos");
-          let result;
-          try { result = operation(store); } catch (error) { reject(error); return; }
-          tx.oncomplete = () => resolve(result && result.result);
-          tx.onerror = () => reject(tx.error || new Error("사진 저장소 오류"));
-          tx.onabort = () => reject(tx.error || new Error("사진 저장이 취소되었습니다."));
+          let timer;
+          try {
+            const tx = showcaseDb.transaction("photos", mode), store = tx.objectStore("photos");
+            const result = operation(store);
+            timer = setTimeout(() => { try { tx.abort(); } catch (error) {} reject(new Error("사진 저장 시간이 초과되었습니다.")); }, 8000);
+            tx.oncomplete = () => { clearTimeout(timer); resolve(result && result.result); };
+            tx.onerror = () => { clearTimeout(timer); reject(tx.error || new Error("사진 저장소 오류")); };
+            tx.onabort = () => { clearTimeout(timer); reject(tx.error || new Error("사진 저장이 취소되었습니다.")); };
+          } catch (error) { clearTimeout(timer); reject(error); }
         });
       }
       function renderShowcasePhotos() {
@@ -822,8 +872,9 @@
         showcasePhotos.forEach((item, index) => {
           const wrapper = document.createElement("div"); wrapper.className = "showcase-item";
           const image = document.createElement("img");
-          const url = URL.createObjectURL(item.blob); showcaseObjectUrls.push(url);
-          image.src = url; image.alt = `보관된 쇼케이스 사진 ${index + 1}`;
+          if (item.dataUrl) image.src = item.dataUrl;
+          else { const url = URL.createObjectURL(item.blob); showcaseObjectUrls.push(url); image.src = url; }
+          image.alt = `보관된 쇼케이스 사진 ${index + 1}`;
           const remove = document.createElement("button"); remove.type = "button";
           remove.textContent = "삭제"; remove.setAttribute("aria-label", `사진 ${index + 1} 삭제`);
           remove.disabled = showcaseBusy;
@@ -841,22 +892,43 @@
       }
       async function initializeShowcaseStorage() {
         try {
-          showcaseDb = await openShowcaseDb();
-          showcasePhotos = await showcaseTransaction("readonly", store => store.getAll());
+          if (localStorage.getItem(showcaseLocalKey) !== null) {
+            showcaseStorageMode = "localstorage";
+            showcasePhotos = readShowcaseLocal();
+          } else {
+            showcaseDb = await Promise.race([openShowcaseDb(), new Promise((resolve,reject) => setTimeout(() => reject(new Error("저장소 연결 시간 초과")), 8000))]);
+            showcasePhotos = await showcaseTransaction("readonly", store => store.getAll());
+          }
           showcasePhotos.sort((a,b) => a.createdAt - b.createdAt);
           showcaseLoaded = true; renderShowcasePhotos();
         } catch (error) {
           console.error(error);
-          $("showcaseQueueStatus").textContent = "기기 저장소를 사용할 수 없습니다. 브라우저 설정을 확인해 주세요.";
+          try {
+            // 연결되지 않은 기존 저장소를 건드리지 않고 대체 저장소를 사용합니다.
+            if (localStorage.getItem(showcaseLocalKey) === null) localStorage.setItem(showcaseLocalKey, "[]");
+            showcaseStorageMode = "localstorage";
+            showcasePhotos = readShowcaseLocal();
+            showcaseLoaded = true; renderShowcasePhotos();
+          } catch (fallbackError) {
+            console.error(fallbackError);
+            $("showcaseQueueStatus").textContent = "기기 저장소를 사용할 수 없습니다. Safari에서 열거나 아래 저장하기로 사진을 보관해 주세요.";
+          }
         }
       }
       async function addShowcasePhoto(file) {
-        if (!showcaseLoaded || !showcaseDb) throw new Error("기기 저장소를 사용할 수 없습니다.");
+        if (!showcaseLoaded) throw new Error("기기 저장소를 사용할 수 없습니다.");
         if (showcasePhotos.length >= 2) throw new Error("두 장이 이미 보관되어 있습니다.");
         const id = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-        const item = { id, blob: file, createdAt: Date.now() };
-        await showcaseTransaction("readwrite", store => store.add(item));
-        showcasePhotos.push(item); renderShowcasePhotos();
+        const item = { id, dataUrl: await photoToDataUrl(file), createdAt: Date.now() };
+        try {
+          await showcaseTransaction("readwrite", store => store.add(item));
+          showcasePhotos.push(item);
+        } catch (error) {
+          if (showcaseStorageMode !== "indexeddb") throw error;
+          // 기존 사진도 함께 복사하고 저장 성공을 확인한 뒤에만 대체 저장소로 전환합니다.
+          await useLocalShowcaseStorage([...showcasePhotos, item]);
+        }
+        renderShowcasePhotos();
       }
       $("showcaseClear").addEventListener("click", async () => {
         if (!showcasePhotos.length || !confirm("보관한 쇼케이스 사진을 모두 삭제할까요?")) return;
@@ -866,7 +938,7 @@
       $("showcaseBatchShare").addEventListener("click", async () => {
         if (showcasePhotos.length !== 2 || showcaseBusy) return;
         const selected = showcasePhotos.slice();
-        const files = selected.map((item,index) => new File([item.blob], `showcase-${index + 1}.jpg`, {type:"image/jpeg"}));
+        const files = selected.map((item,index) => showcaseFile(item,index));
         if (typeof navigator.share !== "function" || (typeof navigator.canShare === "function" && !navigator.canShare({files}))) {
           $("showcaseQueueStatus").textContent = "이 브라우저는 사진 두 장 공유를 지원하지 않습니다. Chrome 또는 Safari에서 열어 주세요.";
           return;
@@ -881,9 +953,11 @@
             showcasePhotos = showcasePhotos.filter(item => !ids.has(item.id));
           }
         } catch (error) {
-          if (error.name !== "AbortError") $("showcaseQueueStatus").textContent = "공유하지 못했습니다. 사진은 보관되어 있습니다.";
-        } finally {
           showcaseBusy = false; renderShowcasePhotos();
+          if (error.name !== "AbortError") $("showcaseQueueStatus").textContent = "공유하지 못했습니다. 사진은 보관되어 있습니다.";
+          return;
+        } finally {
+          if (showcaseBusy) { showcaseBusy = false; renderShowcasePhotos(); }
         }
       });
       initializeShowcaseStorage();
