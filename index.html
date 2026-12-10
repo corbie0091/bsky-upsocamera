@@ -531,6 +531,17 @@
       .app[data-mode="showcase"] .quality input:checked + span,
       .app[data-mode="showcase"] .zoom-controls button[aria-pressed="true"] { background: #e5f8ff; color: #17647e; border-color: #4cbada; }
       @media (prefers-reduced-motion: reduce) { .mode-track { transition: none; } }
+      .showcase-queue { margin-top: 14px; padding: 14px; border: 1px solid #a9ddeb; border-radius: 12px; background: #f2fbfe; }
+      .showcase-queue h2 { font-size: 14px; margin: 0 0 5px; color: #17647e; }
+      .showcase-queue p { font-size: 12px; line-height: 1.5; color: #4d6878; margin: 5px 0; }
+      .showcase-photos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }
+      .showcase-item { position: relative; min-width: 0; }
+      .showcase-item img { position: static; width: 100%; height: auto; aspect-ratio: 1; border-radius: 8px; object-fit: cover; }
+      .showcase-item button { position: absolute; right: 4px; top: 4px; min-height: 32px; min-width: 32px; padding: 0 8px; border: 0; border-radius: 8px; color: #fff; background: #172d3cdd; font-size: 12px; }
+      .showcase-actions { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+      .showcase-actions button { min-height: 44px; font-size: 13px; }
+      .showcase-batch-share { background: #9de1f5; color: #101a20; }
+      .showcase-clear { background: #e8eff4; color: #243f50; }
     </style>
   </head>
   <body>
@@ -647,6 +658,16 @@
           capture="environment"
           hidden
         />
+        <section class="showcase-queue" id="showcaseQueue" hidden aria-labelledby="showcaseQueueTitle">
+          <h2 id="showcaseQueueTitle">쇼케이스 사진 <span id="showcaseCount">0/2</span></h2>
+          <p id="showcaseQueueStatus">사진 두 장을 촬영한 뒤 함께 공유해 주세요.</p>
+          <div id="showcasePhotos" class="showcase-photos"></div>
+          <div class="showcase-actions">
+            <button type="button" class="showcase-batch-share" id="showcaseBatchShare" disabled>두 장 함께 공유하기</button>
+            <button type="button" class="showcase-clear" id="showcaseClear" disabled>전체 삭제</button>
+          </div>
+          <p>사진은 이 기기에 임시 보관됩니다.</p>
+        </section>
         <div class="actions">
           <button type="button" class="capture" id="capture" disabled>
             업소보고 사진 촬영하기
@@ -771,7 +792,103 @@
         if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2) showModePage(dx < 0 ? 1 : 0);
       }, { passive: true });
       modeSlider.addEventListener("touchcancel", () => { swipeStart = null; }, { passive: true });
+      let showcasePhotos = [], showcaseDb = null, showcaseLoaded = false, showcaseBusy = false;
+      let showcaseObjectUrls = [];
+      function openShowcaseDb() {
+        return new Promise((resolve, reject) => {
+          if (!window.indexedDB) { reject(new Error("기기 저장소를 사용할 수 없습니다.")); return; }
+          const request = indexedDB.open("bsky-showcase-photos", 1);
+          request.onupgradeneeded = () => request.result.createObjectStore("photos", {keyPath: "id"});
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error || new Error("기기 저장소를 열 수 없습니다."));
+          request.onblocked = () => reject(new Error("다른 화면에서 저장소를 사용 중입니다."));
+        });
+      }
+      function showcaseTransaction(mode, operation) {
+        return new Promise((resolve, reject) => {
+          const tx = showcaseDb.transaction("photos", mode), store = tx.objectStore("photos");
+          let result;
+          try { result = operation(store); } catch (error) { reject(error); return; }
+          tx.oncomplete = () => resolve(result && result.result);
+          tx.onerror = () => reject(tx.error || new Error("사진 저장소 오류"));
+          tx.onabort = () => reject(tx.error || new Error("사진 저장이 취소되었습니다."));
+        });
+      }
+      function renderShowcasePhotos() {
+        showcaseObjectUrls.forEach(url => URL.revokeObjectURL(url));
+        showcaseObjectUrls = [];
+        const container = $("showcasePhotos");
+        container.replaceChildren();
+        showcasePhotos.forEach((item, index) => {
+          const wrapper = document.createElement("div"); wrapper.className = "showcase-item";
+          const image = document.createElement("img");
+          const url = URL.createObjectURL(item.blob); showcaseObjectUrls.push(url);
+          image.src = url; image.alt = `보관된 쇼케이스 사진 ${index + 1}`;
+          const remove = document.createElement("button"); remove.type = "button";
+          remove.textContent = "삭제"; remove.setAttribute("aria-label", `사진 ${index + 1} 삭제`);
+          remove.disabled = showcaseBusy;
+          remove.addEventListener("click", async () => {
+            if (!confirm(`사진 ${index + 1}을 삭제할까요?`)) return;
+            try { await showcaseTransaction("readwrite", store => store.delete(item.id)); showcasePhotos = showcasePhotos.filter(value => value.id !== item.id); renderShowcasePhotos(); }
+            catch (error) { $("showcaseQueueStatus").textContent = "삭제하지 못했습니다. 다시 시도해 주세요."; }
+          });
+          wrapper.append(image,remove); container.append(wrapper);
+        });
+        $("showcaseCount").textContent = `${showcasePhotos.length}/2`;
+        $("showcaseBatchShare").disabled = !showcaseLoaded || showcaseBusy || showcasePhotos.length !== 2;
+        $("showcaseClear").disabled = !showcaseLoaded || showcaseBusy || !showcasePhotos.length;
+        if (showcaseLoaded) $("showcaseQueueStatus").textContent = showcasePhotos.length === 2 ? "두 장이 준비됐습니다. 함께 공유해 주세요." : "사진 두 장을 촬영한 뒤 함께 공유해 주세요.";
+      }
+      async function initializeShowcaseStorage() {
+        try {
+          showcaseDb = await openShowcaseDb();
+          showcasePhotos = await showcaseTransaction("readonly", store => store.getAll());
+          showcasePhotos.sort((a,b) => a.createdAt - b.createdAt);
+          showcaseLoaded = true; renderShowcasePhotos();
+        } catch (error) {
+          console.error(error);
+          $("showcaseQueueStatus").textContent = "기기 저장소를 사용할 수 없습니다. 브라우저 설정을 확인해 주세요.";
+        }
+      }
+      async function addShowcasePhoto(file) {
+        if (!showcaseLoaded || !showcaseDb) throw new Error("기기 저장소를 사용할 수 없습니다.");
+        if (showcasePhotos.length >= 2) throw new Error("두 장이 이미 보관되어 있습니다.");
+        const id = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        const item = { id, blob: file, createdAt: Date.now() };
+        await showcaseTransaction("readwrite", store => store.add(item));
+        showcasePhotos.push(item); renderShowcasePhotos();
+      }
+      $("showcaseClear").addEventListener("click", async () => {
+        if (!showcasePhotos.length || !confirm("보관한 쇼케이스 사진을 모두 삭제할까요?")) return;
+        try { await showcaseTransaction("readwrite", store => store.clear()); showcasePhotos = []; renderShowcasePhotos(); }
+        catch (error) { $("showcaseQueueStatus").textContent = "삭제하지 못했습니다. 다시 시도해 주세요."; }
+      });
+      $("showcaseBatchShare").addEventListener("click", async () => {
+        if (showcasePhotos.length !== 2 || showcaseBusy) return;
+        const selected = showcasePhotos.slice();
+        const files = selected.map((item,index) => new File([item.blob], `showcase-${index + 1}.jpg`, {type:"image/jpeg"}));
+        if (typeof navigator.share !== "function" || (typeof navigator.canShare === "function" && !navigator.canShare({files}))) {
+          $("showcaseQueueStatus").textContent = "이 브라우저는 사진 두 장 공유를 지원하지 않습니다. Chrome 또는 Safari에서 열어 주세요.";
+          return;
+        }
+        showcaseBusy = true; renderShowcasePhotos();
+        try {
+          await navigator.share({files});
+          // 공유 대상 앱에서의 실제 전송 성공은 확인할 수 없습니다.
+          if (confirm("카카오톡에서 사진 두 장의 전송을 완료했나요? 확인을 누르면 기기에 임시 보관한 사진을 삭제합니다.")) {
+            await showcaseTransaction("readwrite", store => { selected.forEach(item => store.delete(item.id)); });
+            const ids = new Set(selected.map(item => item.id));
+            showcasePhotos = showcasePhotos.filter(item => !ids.has(item.id));
+          }
+        } catch (error) {
+          if (error.name !== "AbortError") $("showcaseQueueStatus").textContent = "공유하지 못했습니다. 사진은 보관되어 있습니다.";
+        } finally {
+          showcaseBusy = false; renderShowcasePhotos();
+        }
+      });
+      initializeShowcaseStorage();
       function applyModeUI() {
+        $("showcaseQueue").hidden = currentMode !== "showcase";
         $("app").dataset.mode = currentMode;
         showModePage(currentMode === "showcase" ? 1 : 0);
         $("showcaseLink").setAttribute("aria-current", currentMode === "showcase" ? "page" : "false");
@@ -1319,6 +1436,17 @@
             type: "image/jpeg",
           });
           originalCapture = { source, width, height };
+          if (currentMode === "showcase") {
+            try {
+              await addShowcasePhoto(photo);
+              reset(showcasePhotos.length === 2 ? "사진 두 장이 준비되었습니다." : "첫 번째 사진을 보관했습니다. 다음 사진을 촬영해 주세요.");
+              return;
+            } catch (error) {
+              console.error(error);
+              // 보관에 실패한 경우에도 기존 미리보기와 저장 버튼을 남깁니다.
+              $("showcaseQueueStatus").textContent = "임시 보관하지 못했습니다. 아래 저장하기로 사진을 보관해 주세요.";
+            }
+          }
           qualityField.disabled = false;
           if (photoUrl) URL.revokeObjectURL(photoUrl);
           photoUrl = URL.createObjectURL(photo);
@@ -1669,6 +1797,10 @@
       }
       capture.addEventListener("click", async () => {
         if (capture.disabled || zoomBusy || processingPhoto) return;
+        if (currentMode === "showcase" && showcaseLoaded && showcasePhotos.length >= 2) {
+          statusEl.textContent = "사진 두 장을 공유하거나 삭제한 뒤 다시 촬영해 주세요.";
+          return;
+        }
         processingPhoto = true;
         if (!video.videoWidth || !video.videoHeight) {
           processingPhoto = false;
@@ -1732,6 +1864,10 @@
       input.addEventListener("change", () => {
         const file = input.files && input.files[0];
         if (!file || processingPhoto) return;
+        if (currentMode === "showcase" && showcaseLoaded && showcasePhotos.length >= 2) {
+          statusEl.textContent = "사진 두 장을 공유하거나 삭제한 뒤 다시 촬영해 주세요.";
+          input.value = ""; return;
+        }
         processingPhoto = true;
         photoDigitalZoom = 1;
         const photoTime = new Date(),
