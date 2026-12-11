@@ -871,6 +871,12 @@
           } catch (error) { clearTimeout(timer); reject(error); }
         });
       }
+      function restoreShowcaseAfterDelete() {
+        if (currentMode !== "showcase" || photo || processingPhoto) return;
+        statusEl.textContent = "사진을 다시 촬영할 수 있습니다.";
+        // 카메라가 이미 정상 동작하면 그대로 유지하고, 멈춰 있을 때만 재연결합니다.
+        if (capture.disabled && !starting) resumeCamera();
+      }
       function renderShowcasePhotos() {
         showcaseObjectUrls.forEach(url => URL.revokeObjectURL(url));
         showcaseObjectUrls = [];
@@ -886,9 +892,14 @@
           remove.textContent = "삭제"; remove.setAttribute("aria-label", `사진 ${index + 1} 삭제`);
           remove.disabled = showcaseBusy;
           remove.addEventListener("click", async () => {
-            if (!confirm(`사진 ${index + 1}을 삭제할까요?`)) return;
-            try { await showcaseTransaction("readwrite", store => store.delete(item.id)); showcasePhotos = showcasePhotos.filter(value => value.id !== item.id); renderShowcasePhotos(); }
-            catch (error) { $("showcaseQueueStatus").textContent = "삭제하지 못했습니다. 다시 시도해 주세요."; }
+            const position = index === 0 ? "첫 번째" : "두 번째";
+            if (!confirm(`${position} 사진을 삭제할까요?`)) return;
+            try {
+              await showcaseTransaction("readwrite", store => store.delete(item.id));
+              showcasePhotos = showcasePhotos.filter(value => value.id !== item.id);
+              renderShowcasePhotos();
+              restoreShowcaseAfterDelete();
+            } catch (error) { $("showcaseQueueStatus").textContent = "삭제하지 못했습니다. 다시 시도해 주세요."; }
           });
           wrapper.append(image,remove); container.append(wrapper);
         });
@@ -939,7 +950,7 @@
       }
       $("showcaseClear").addEventListener("click", async () => {
         if (!showcasePhotos.length || !confirm("보관한 쇼케이스 사진을 모두 삭제할까요?")) return;
-        try { await showcaseTransaction("readwrite", store => store.clear()); showcasePhotos = []; renderShowcasePhotos(); }
+        try { await showcaseTransaction("readwrite", store => store.clear()); showcasePhotos = []; renderShowcasePhotos(); restoreShowcaseAfterDelete(); }
         catch (error) { $("showcaseQueueStatus").textContent = "삭제하지 못했습니다. 다시 시도해 주세요."; }
       });
       $("showcaseBatchShare").addEventListener("click", async () => {
@@ -969,6 +980,10 @@
       });
       initializeShowcaseStorage();
       function applyModeUI() {
+        const actions = document.querySelector(".actions");
+        const viewElement = document.querySelector(".view");
+        if (currentMode === "showcase") viewElement.after(actions);
+        else $("status").before(actions);
         $("showcaseQueue").hidden = currentMode !== "showcase";
         $("app").dataset.mode = currentMode;
         showModePage(currentMode === "showcase" ? 1 : 0);
